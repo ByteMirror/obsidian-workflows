@@ -1,0 +1,52 @@
+name: Atlas scan repro
+
+# Throwaway: runs the scanner lint on a large plugin on a hosted runner, with the released action and with the heap fix.
+on:
+  push:
+    branches:
+      - repro/atlas-scan
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: ${{ matrix.action }} run ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        action: [released, patched]
+        run: [1, 2, 3, 4, 5]
+    steps:
+      - name: Checkout Atlas VTT 0.22.0
+        uses: actions/checkout@v7
+        with:
+          repository: atlas-vtt/atlas-vtt
+          ref: 6f26103d6d3f6ef6de4ec06245cb4402c9a5cfc5
+      - name: Machine
+        run: |
+          nproc
+          free -m
+      - name: Released action
+        if: matrix.action == 'released'
+        uses: obsidianmd/obsidian-workflows@v1.2.3
+        with:
+          type: plugin
+          mode: pr
+          build: 'false'
+          scanner-lint: 'true'
+      - name: Patched action
+        if: matrix.action == 'patched'
+        uses: ByteMirror/obsidian-workflows@fix/scanner-eslint-heap
+        with:
+          type: plugin
+          mode: pr
+          build: 'false'
+          scanner-lint: 'true'
+      - name: Node
+        if: always()
+        run: |
+          node -v
+          node -p "'heap limit MB ' + Math.round(require('v8').getHeapStatistics().heap_size_limit / 1048576)"
